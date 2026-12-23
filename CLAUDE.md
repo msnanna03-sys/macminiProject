@@ -13,6 +13,8 @@ React(Vite) + ASP.NET Core Web API 모노레포. 블로그, 날씨, 스마트홈
 - `frontend/` — React 앱
 - `backend/` — .NET 프로젝트들 (WeatherCli, WeatherApi, Crawler 등)
 - 새 서비스는 `backend/<서비스명>/` 아래에 추가한다.
+- `harness/policies/` — Harness OPA 정책, `scripts/` — 빌드/테스트 스크립트
+- `.github/copilot-instructions.md`, `.github/instructions/` — GitHub Copilot용 지침. 이 파일과 내용을 함께 갱신한다.
 
 ## 코딩 컨벤션
 - C#은 최신 문법을 사용한다 (file-scoped namespace, primary constructor, records, nullable enable 등).
