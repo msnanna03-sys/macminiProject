@@ -3,6 +3,15 @@ services:
     build: ./backend/WeatherApi
     environment:
       WEATHER_API_KEY: ${WEATHER_API_KEY:-}
+      # macOS의 Docker에서는 GPU를 쓸 수 없어 Ollama와 whisper-server는 macOS에서 직접 실행한다.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:26b}
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-16384}
+      OLLAMA_THINK: ${OLLAMA_THINK:-false}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:--1m}
+      WHISPER_BASE_URL: ${WHISPER_BASE_URL:-http://host.docker.internal:8178}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - backend-data:/app/data
     restart: unless-stopped

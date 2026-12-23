@@ -85,23 +85,26 @@
 - [ ] 단계 마무리 git 커밋
 
 ## 9단계 (상) — 로컬 LLM 서빙 · 1주
-- [ ] Ollama 설치 및 모델 받기 (`ollama pull llama3.1`)
-- [ ] WeatherApi에 ChatController 추가 (`POST /api/chat`, 스트리밍 응답)
-- [ ] frontend 챗봇 UI를 대시보드에 추가 (스트리밍 실시간 렌더링)
-- [ ] whisper.cpp 설치 (`brew install whisper-cpp`)
-- [ ] VoiceMemoController 구현 (`POST /api/voice-memo`)
-  - [ ] whisper.cpp로 음성 전사
-  - [ ] Ollama로 블로그 포스트 형식(제목+본문) 정리
-  - [ ] SQLite Posts 테이블에 저장
-  - [ ] 저장된 post id 반환
-- [ ] 1단계 음성 메모 폼을 실제 API에 연결 (전사 중 → 정리 중 → 완료 상태 표시)
-- [ ] 블로그 포스트 목록을 `GET /api/posts` 기반 동적 목록으로 전환
-- [ ] 단계 마무리 git 커밋
+> 코드와 화면은 가짜 Ollama/whisper 서버로 확인했다. 실제 모델 실행, 속도, 음성 전사는 맥미니에서 확인해야 한다. 실행 순서: `docs/local-ai.md`
+- [ ] 맥미니에 Ollama 설치 및 모델 받기 (`ollama pull gemma4:26b`) (계획의 llama3.1에서 변경, `OLLAMA_MODEL`로 교체 가능)
+- [ ] 맥미니에서 `gemma4:26b`와 `qwen4:35b-a3b`의 한국어 답변과 속도 비교 후 모델 확정
+- [v] WeatherApi에 `POST /api/chat` 스트리밍 응답 추가 (기존 코드에 맞춰 Controller 대신 minimal API)
+- [v] frontend 챗봇 UI를 대시보드에 추가 (스트리밍 실시간 렌더링)
+- [ ] 맥미니에 whisper.cpp의 `whisper-server` 빌드 및 실행 (brew의 whisper-cpp에는 서버가 빠져 있어 소스 빌드로 변경)
+- [v] `POST /api/voice-memo` 구현 (업로드 후 백그라운드 처리, 가짜 서버로 확인)
+  - [v] whisper-server로 음성 전사 호출
+  - [v] Ollama로 블로그 포스트 형식(제목+요약+본문) 정리
+  - [v] SQLite Posts 테이블에 저장
+  - [v] 저장된 post id 반환 (`GET /api/voice-memo/{id}`)
+- [ ] 맥미니에서 실제 녹음으로 전사 → 정리 → 게시 확인
+- [v] 1단계 음성 메모 폼을 실제 API에 연결 (전사 중 → 정리 중 → 완료 상태 표시)
+- [v] 블로그 포스트 목록을 `GET /api/posts` 기반 동적 목록으로 전환
+- [v] 단계 마무리 git 커밋
 
 ## 10단계 (상) — k3s 오케스트레이션 · 1.5~2주
 - [ ] k3d 설치 및 클러스터 생성 (`k3d cluster create homelab`)
 - [ ] docker-compose를 Kubernetes manifest(Deployment, Service, Ingress)로 변환
-- [ ] frontend, backend, home-assistant, ollama를 각각 별도 Deployment로 분리
+- [ ] frontend, backend, home-assistant를 각각 별도 Deployment로 분리 (ollama와 whisper-server는 컨테이너에서 GPU를 쓸 수 없어 macOS에 두고, `OLLAMA_BASE_URL`/`WHISPER_BASE_URL`을 `host.k3d.internal`로 지정)
 - [ ] Harness Deploy 스테이지를 `docker compose` 방식에서 `kubectl apply` 방식으로 변경
 - [ ] push → 빌드·테스트 → 이미지 push → k3s 자동 배포 전 과정 확인
 - [ ] 단계 마무리 git 커밋

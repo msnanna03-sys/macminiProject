@@ -6,7 +6,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'http://localhost:5224',
+      // changeOrigin을 끄면 다른 기기에서 열어도 백엔드의 Origin 검사를 통과한다.
+      '/api': { target: 'http://localhost:5224', changeOrigin: false },
     },
   },
 })
