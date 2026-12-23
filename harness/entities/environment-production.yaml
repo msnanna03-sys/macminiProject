@@ -1,0 +1,6 @@
+environment:
+  name: production
+  identifier: production
+  orgIdentifier: default
+  projectIdentifier: homelab
+  type: Production

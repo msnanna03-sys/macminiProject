@@ -73,8 +73,8 @@
 - [v] GitHub에 리포지토리 push (msnanna03-sys/macminiProject, 공개 저장소·시크릿 이력 없음 확인)
 - [v] Harness ↔ GitHub 연동 (GitHub Connector Connection Test 성공)
 - [v] backend/frontend build/test 스크립트 작성 (Run Step에서 호출) (`scripts/build-backend.sh`, `test-backend.sh`, `build-frontend.sh`. 백엔드 테스트 프로젝트는 아직 없어 건너뜀 → 추후 `*Tests.csproj` 추가 시 자동 실행)
-- [ ] `docker-compose.yml`을 `.env` 기반 환경변수 구성으로 리팩터링
-- [ ] Harness 파이프라인 구성: Build → Push (Docker Hub/GHCR) → Deploy
+- [ ] `docker-compose.yml`을 `.env` 기반 환경변수 구성으로 리팩터링 (작성 및 `docker compose config` 검증 완료, 실제 컨테이너 기동 확인 대기)
+- [ ] Harness 파이프라인 구성: Build → Push (Docker Hub/GHCR) → Deploy (초안 `harness/pipelines/homelab.yaml` 작성 완료, Harness에 등록 후 실행 검증 대기)
 - [ ] 맥미니에 Harness Delegate를 Docker로 실행 (compose 서비스로 포함)
 - [ ] 파이프라인이 `CLAUDE.md` 배포 규칙을 따르는지 확인 (이미지 태그 = commit SHA, 시크릿은 Secret Manager 참조)
 - [ ] 1단계 Policy Set을 파이프라인 Pipeline Evaluation에 연결
