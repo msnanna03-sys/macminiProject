@@ -1,16 +1,24 @@
 services:
   backend:
+    image: ${BACKEND_IMAGE:-homelab-backend}:${IMAGE_TAG:-local}
     build: ./backend/WeatherApi
     environment:
       WEATHER_API_KEY: ${WEATHER_API_KEY:-}
+      # URL이 비어 있으면 백엔드는 mock 센서를 사용한다.
+      HOME_ASSISTANT_URL: ${HOME_ASSISTANT_URL:-}
+      HOME_ASSISTANT_TOKEN: ${HOME_ASSISTANT_TOKEN:-}
+      # 빈 문자열을 넘기면 백엔드의 기본값이 적용되지 않으므로 여기서 기본값을 채운다.
+      HOME_ASSISTANT_LIGHT_ENTITY: ${HOME_ASSISTANT_LIGHT_ENTITY:-light.living_room}
+      HOME_ASSISTANT_TEMPERATURE_ENTITY: ${HOME_ASSISTANT_TEMPERATURE_ENTITY:-sensor.living_room_temperature}
     volumes:
       - backend-data:/app/data
     restart: unless-stopped
 
   frontend:
+    image: ${FRONTEND_IMAGE:-homelab-frontend}:${IMAGE_TAG:-local}
     build: ./frontend
     ports:
-      - "8081:80"
+      - "${FRONTEND_PORT:-8081}:80"
     depends_on:
       - backend
     restart: unless-stopped

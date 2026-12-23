@@ -1,0 +1,304 @@
+# 8단계 파이프라인 초안: Build(테스트 포함) → Push → staging → 승인 → production
+# Harness에서 아직 실행해 보지 않았다. orgIdentifier, projectIdentifier, 커넥터 ID는 실제 값에 맞춘다.
+#
+# harness/policies/deploy-rules.rego를 Policy Set(Pipeline, On Run)에 연결하면 실행 시작 전에 평가된다.
+# 정책은 stages[].stage와 steps[].step만 검사하므로 parallel이나 stepGroup으로 묶지 않는다.
+pipeline:
+  name: homelab
+  identifier: homelab
+  projectIdentifier: homelab
+  orgIdentifier: default
+  properties:
+    ci:
+      codebase:
+        connectorRef: github
+        build: <+input>
+  variables:
+    - name: backend_image
+      type: String
+      value: ghcr.io/msnanna03-sys/homelab-backend
+    - name: frontend_image
+      type: String
+      value: ghcr.io/msnanna03-sys/homelab-frontend
+    - name: home_assistant_url
+      type: String
+      value: http://home-assistant:8123
+    - name: home_assistant_light_entity
+      type: String
+      value: light.living_room
+    - name: home_assistant_temperature_entity
+      type: String
+      value: sensor.living_room_temperature
+  stages:
+    - stage:
+        name: Build
+        identifier: Build
+        type: CI
+        spec:
+          cloneCodebase: true
+          # 맥미니(Apple Silicon)에서 실행할 이미지이므로 Arm64에서 빌드한다.
+          platform:
+            os: Linux
+            arch: Arm64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  type: Run
+                  name: Build backend
+                  identifier: build_backend
+                  spec:
+                    connectorRef: account.harnessImage
+                    image: mcr.microsoft.com/dotnet/sdk:10.0
+                    shell: Sh
+                    command: ./scripts/build-backend.sh
+              - step:
+                  type: Run
+                  name: Test backend
+                  identifier: test_backend
+                  spec:
+                    connectorRef: account.harnessImage
+                    image: mcr.microsoft.com/dotnet/sdk:10.0
+                    shell: Sh
+                    command: ./scripts/test-backend.sh
+              - step:
+                  type: Run
+                  name: Build frontend
+                  identifier: build_frontend
+                  spec:
+                    connectorRef: account.harnessImage
+                    image: node:22-alpine
+                    shell: Sh
+                    command: ./scripts/build-frontend.sh
+
+    - stage:
+        name: Push
+        identifier: Push
+        type: CI
+        when:
+          pipelineStatus: Success
+          condition: <+codebase.branch> == "main"
+        spec:
+          cloneCodebase: true
+          platform:
+            os: Linux
+            arch: Arm64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  type: BuildAndPushDockerRegistry
+                  name: Push backend
+                  identifier: push_backend
+                  spec:
+                    connectorRef: ghcr
+                    repo: <+pipeline.variables.backend_image>
+                    tags:
+                      - <+codebase.commitSha>
+                    dockerfile: backend/WeatherApi/Dockerfile
+                    context: backend/WeatherApi
+              - step:
+                  type: BuildAndPushDockerRegistry
+                  name: Push frontend
+                  identifier: push_frontend
+                  spec:
+                    connectorRef: ghcr
+                    repo: <+pipeline.variables.frontend_image>
+                    tags:
+                      - <+codebase.commitSha>
+                    dockerfile: frontend/Dockerfile
+                    context: frontend
+
+    - stage:
+        name: Deploy staging
+        identifier: Deploy_staging
+        type: Deployment
+        when:
+          pipelineStatus: Success
+          condition: <+codebase.branch> == "main"
+        spec:
+          deploymentType: Ssh
+          service:
+            serviceRef: homelab
+          environment:
+            environmentRef: staging
+            deployToAll: false
+            infrastructureDefinitions:
+              - identifier: macmini_staging
+          execution:
+            steps:
+              - step:
+                  type: ShellScript
+                  name: Compose staging
+                  identifier: compose_staging
+                  timeout: 15m
+                  strategy:
+                    repeat:
+                      items: <+stage.output.hosts>
+                  spec:
+                    shell: Bash
+                    onDelegate: false
+                    executionTarget:
+                      host: <+repeat.item>
+                      connectorRef: macmini_ssh
+                    source:
+                      type: Inline
+                      spec:
+                        script: |-
+                          set -eu
+                          # SSH 비대화형 셸의 PATH에는 Docker Desktop CLI 경로가 없다.
+                          export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+                          export IMAGE_TAG BACKEND_IMAGE FRONTEND_IMAGE FRONTEND_PORT WEATHER_API_KEY
+                          dir="$HOME/homelab-deploy/staging"
+                          [ -d "$dir/.git" ] || git clone "$REPO_URL" "$dir"
+                          git -C "$dir" fetch origin
+                          git -C "$dir" checkout --detach "$IMAGE_TAG"
+                          "$dir/scripts/deploy.sh" staging
+                    environmentVariables:
+                      - name: REPO_URL
+                        type: String
+                        value: https://github.com/msnanna03-sys/macminiProject.git
+                      - name: IMAGE_TAG
+                        type: String
+                        value: <+codebase.commitSha>
+                      - name: BACKEND_IMAGE
+                        type: String
+                        value: <+pipeline.variables.backend_image>
+                      - name: FRONTEND_IMAGE
+                        type: String
+                        value: <+pipeline.variables.frontend_image>
+                      - name: FRONTEND_PORT
+                        type: String
+                        value: "8082"
+                      - name: WEATHER_API_KEY
+                        type: String
+                        value: <+secrets.getValue("weather_api_key")>
+                    outputVariables: []
+            rollbackSteps: []
+        failureStrategies:
+          - onFailure:
+              errors:
+                - AllErrors
+              action:
+                type: MarkAsFailure
+
+    - stage:
+        name: Approve production
+        identifier: Approve_production
+        type: Approval
+        when:
+          pipelineStatus: Success
+          condition: <+codebase.branch> == "main"
+        spec:
+          execution:
+            steps:
+              - step:
+                  type: HarnessApproval
+                  name: Approve
+                  identifier: approve
+                  timeout: 1d
+                  spec:
+                    approvalMessage: staging(8082 포트)을 확인한 뒤 production 배포를 승인하세요.
+                    includePipelineExecutionHistory: true
+                    approvers:
+                      minimumCount: 1
+                      disallowPipelineExecutor: false
+                      userGroups:
+                        - _project_all_users
+                    approverInputs: []
+        failureStrategies:
+          - onFailure:
+              errors:
+                - AllErrors
+              action:
+                type: MarkAsFailure
+
+    - stage:
+        name: Deploy production
+        identifier: Deploy_production
+        type: Deployment
+        when:
+          pipelineStatus: Success
+          condition: <+codebase.branch> == "main"
+        spec:
+          deploymentType: Ssh
+          service:
+            serviceRef: homelab
+          environment:
+            environmentRef: production
+            deployToAll: false
+            infrastructureDefinitions:
+              - identifier: macmini_production
+          execution:
+            steps:
+              - step:
+                  type: ShellScript
+                  name: Compose production
+                  identifier: compose_production
+                  timeout: 15m
+                  strategy:
+                    repeat:
+                      items: <+stage.output.hosts>
+                  spec:
+                    shell: Bash
+                    onDelegate: false
+                    executionTarget:
+                      host: <+repeat.item>
+                      connectorRef: macmini_ssh
+                    source:
+                      type: Inline
+                      spec:
+                        script: |-
+                          set -eu
+                          # SSH 비대화형 셸의 PATH에는 Docker Desktop CLI 경로가 없다.
+                          export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+                          export IMAGE_TAG BACKEND_IMAGE FRONTEND_IMAGE FRONTEND_PORT WEATHER_API_KEY HOME_ASSISTANT_URL HOME_ASSISTANT_TOKEN HOME_ASSISTANT_LIGHT_ENTITY HOME_ASSISTANT_TEMPERATURE_ENTITY
+                          dir="$HOME/homelab-deploy/production"
+                          [ -d "$dir/.git" ] || git clone "$REPO_URL" "$dir"
+                          git -C "$dir" fetch origin
+                          git -C "$dir" checkout --detach "$IMAGE_TAG"
+                          "$dir/scripts/deploy.sh" production
+                    environmentVariables:
+                      - name: REPO_URL
+                        type: String
+                        value: https://github.com/msnanna03-sys/macminiProject.git
+                      - name: IMAGE_TAG
+                        type: String
+                        value: <+codebase.commitSha>
+                      - name: BACKEND_IMAGE
+                        type: String
+                        value: <+pipeline.variables.backend_image>
+                      - name: FRONTEND_IMAGE
+                        type: String
+                        value: <+pipeline.variables.frontend_image>
+                      - name: FRONTEND_PORT
+                        type: String
+                        value: "8081"
+                      - name: WEATHER_API_KEY
+                        type: String
+                        value: <+secrets.getValue("weather_api_key")>
+                      # HA 준비 전이면 home_assistant_url 변수를 비워 mock 센서로 배포한다.
+                      - name: HOME_ASSISTANT_URL
+                        type: String
+                        value: <+pipeline.variables.home_assistant_url>
+                      - name: HOME_ASSISTANT_TOKEN
+                        type: String
+                        value: <+secrets.getValue("home_assistant_token")>
+                      - name: HOME_ASSISTANT_LIGHT_ENTITY
+                        type: String
+                        value: <+pipeline.variables.home_assistant_light_entity>
+                      - name: HOME_ASSISTANT_TEMPERATURE_ENTITY
+                        type: String
+                        value: <+pipeline.variables.home_assistant_temperature_entity>
+                    outputVariables: []
+            rollbackSteps: []
+        failureStrategies:
+          - onFailure:
+              errors:
+                - AllErrors
+              action:
+                type: MarkAsFailure

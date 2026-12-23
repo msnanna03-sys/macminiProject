@@ -1,0 +1,8 @@
+service:
+  name: homelab
+  identifier: homelab
+  orgIdentifier: default
+  projectIdentifier: homelab
+  serviceDefinition:
+    type: Ssh
+    spec: {}

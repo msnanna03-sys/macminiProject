@@ -1,0 +1,14 @@
+infrastructureDefinition:
+  name: macmini-staging
+  identifier: macmini_staging
+  orgIdentifier: default
+  projectIdentifier: homelab
+  environmentRef: staging
+  deploymentType: Ssh
+  type: Pdc
+  spec:
+    credentialsRef: macmini_ssh
+    # 맥미니의 Docker에서 실행되는 Delegate가 호스트(macOS)에 접속하는 주소
+    hosts:
+      - host.docker.internal
+  allowSimultaneousDeployments: false

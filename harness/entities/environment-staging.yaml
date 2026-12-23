@@ -1,0 +1,6 @@
+environment:
+  name: staging
+  identifier: staging
+  orgIdentifier: default
+  projectIdentifier: homelab
+  type: PreProduction
