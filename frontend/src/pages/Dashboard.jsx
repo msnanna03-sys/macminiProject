@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import ChatBot from '../components/ChatBot'
 import HistoryChart from '../components/HistoryChart'
 import NewsList from '../components/NewsList'
 
@@ -73,6 +74,7 @@ export default function Dashboard() {
           </p>
         </article>
       </div>
+      <ChatBot />
       <HistoryChart />
       <NewsList />
     </section>

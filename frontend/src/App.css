@@ -51,10 +51,9 @@
   margin-top: 12px;
 }
 
-.voice-memo__filename {
+.voice-memo__status {
   margin-top: 8px;
-  font-size: 0.85rem;
-  opacity: 0.7;
+  font-size: 0.9rem;
 }
 
 .post-list {
@@ -172,4 +171,59 @@
 .news-list__meta {
   font-size: 0.8rem;
   opacity: 0.6;
+}
+
+.post-detail__content {
+  margin-top: 24px;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.chatbot {
+  margin-top: 32px;
+}
+
+.chatbot__log {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 12px;
+  max-height: 420px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.chatbot__message {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--code-bg);
+  color: var(--text-h);
+}
+
+.chatbot__message.is-user {
+  align-self: flex-end;
+  background: var(--accent-bg);
+}
+
+.chatbot__message.is-assistant {
+  align-self: flex-start;
+}
+
+.chatbot__form {
+  display: flex;
+  gap: 8px;
+}
+
+.chatbot__form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  font: inherit;
 }

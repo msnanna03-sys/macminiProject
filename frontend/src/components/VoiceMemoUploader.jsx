@@ -1,43 +1,137 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
-// 9단계(로컬 LLM 서빙)에서 백엔드(/api/voice-memo)와 실제로 연결될 예정.
-// 지금은 파일 선택 UI와 업로드 버튼만 제공한다 (백엔드 연동 없음).
 const VOICE_MEMO_ENDPOINT = '/api/voice-memo'
+const POLL_MS = 2000
+// 전사는 오래 걸릴 수 있어, 다른 화면에 다녀와도 진행 상태를 이어서 보여 준다.
+const STORAGE_KEY = 'voiceMemoId'
 
-export default function VoiceMemoUploader() {
+const STATUS_TEXT = {
+  queued: '대기 중…',
+  transcribing: '전사 중…',
+  writing: '글로 정리 중…',
+}
+
+async function readMemo(res) {
+  if (res.ok) return res.json()
+  const problem = await res.json().catch(() => null)
+  const fallback = res.status === 413 ? '파일이 너무 큽니다.' : '음성 메모를 처리하지 못했습니다.'
+  throw new Error(problem?.detail ?? fallback)
+}
+
+export default function VoiceMemoUploader({ onPosted }) {
   const [file, setFile] = useState(null)
-  const [status, setStatus] = useState('idle') // idle | selected | (추후: uploading | transcribing | done)
+  const [memoId, setMemoId] = useState(() => localStorage.getItem(STORAGE_KEY))
+  const [memo, setMemo] = useState(null)
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState(null)
 
-  function handleFileChange(event) {
-    const selected = event.target.files?.[0] ?? null
-    setFile(selected)
-    setStatus(selected ? 'selected' : 'idle')
+  const finished = memo?.status === 'done' || memo?.status === 'failed'
+
+  useEffect(() => {
+    if (!memoId || finished) return undefined
+    const controller = new AbortController()
+
+    async function poll() {
+      try {
+        const res = await fetch(`${VOICE_MEMO_ENDPOINT}/${memoId}`, { signal: controller.signal })
+        if (res.status === 404) {
+          localStorage.removeItem(STORAGE_KEY)
+          setMemoId(null)
+          setMemo(null)
+          return
+        }
+        const next = await readMemo(res)
+        setMemo(next)
+        setError(null)
+        if (next.status === 'done') {
+          localStorage.removeItem(STORAGE_KEY)
+          onPosted?.()
+        }
+      } catch (e) {
+        // 서버가 잠시 응답하지 않아도 작업은 계속되므로 조회를 멈추지 않는다.
+        if (e.name !== 'AbortError') setError('진행 상태를 확인하지 못했습니다. 다시 확인하는 중…')
+      }
+    }
+
+    poll()
+    const timer = setInterval(poll, POLL_MS)
+    return () => {
+      controller.abort()
+      clearInterval(timer)
+    }
+  }, [memoId, finished, onPosted])
+
+  async function send(url, body) {
+    setUploading(true)
+    setError(null)
+    try {
+      const next = await readMemo(await fetch(url, { method: 'POST', body }))
+      localStorage.setItem(STORAGE_KEY, next.id)
+      setMemoId(String(next.id))
+      setMemo(next)
+      return true
+    } catch (e) {
+      setError(e instanceof TypeError ? '서버에 연결하지 못했습니다.' : e.message)
+      return false
+    } finally {
+      setUploading(false)
+    }
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    // TODO(9단계): VOICE_MEMO_ENDPOINT로 POST 요청 후 전사/정리 상태를 업데이트한다.
-    console.log(`업로드 대상 엔드포인트(아직 미연동): ${VOICE_MEMO_ENDPOINT}`, file)
+    const form = event.currentTarget
+    const body = new FormData()
+    body.append('file', file)
+    if (await send(VOICE_MEMO_ENDPOINT, body)) {
+      form.reset()
+      setFile(null)
+    }
   }
+
+  const working = uploading || (memoId !== null && !finished)
 
   return (
     <section className="voice-memo">
       <h2>오늘의 음성 메모</h2>
       <p className="voice-memo__hint">
-        하루 녹음 파일(.m4a/.mp3)을 올려두면, 이후 단계에서 자동으로 전사·정리되어 블로그에 게시됩니다.
-        지금은 UI만 준비된 상태입니다.
+        하루 녹음 파일(.m4a/.mp3)을 올리면 맥미니에서 전사하고 글로 정리해 블로그에 바로 게시합니다.
       </p>
       <form className="voice-memo__form" onSubmit={handleSubmit}>
         <input
           type="file"
+          aria-label="음성 메모 파일"
           accept=".m4a,.mp3,audio/mp4,audio/mpeg"
-          onChange={handleFileChange}
+          disabled={working}
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
         />
-        <button type="submit" disabled={!file}>
+        <button type="submit" disabled={!file || working}>
           업로드
         </button>
       </form>
-      {file && <p className="voice-memo__filename">선택된 파일: {file.name}</p>}
+      <div className="voice-memo__status" role="status">
+        {uploading && <p>업로드 중…</p>}
+        {!uploading && memo && STATUS_TEXT[memo.status] && (
+          <p>
+            {memo.fileName}: {STATUS_TEXT[memo.status]}
+          </p>
+        )}
+        {!uploading && memo?.status === 'done' && (
+          <p>
+            게시했습니다. <Link to={`/posts/${memo.postId}`}>글 보기</Link>
+          </p>
+        )}
+        {!uploading && memo?.status === 'failed' && (
+          <p className="dashboard__error">
+            {memo.fileName}: {memo.error}{' '}
+            <button type="button" onClick={() => send(`${VOICE_MEMO_ENDPOINT}/${memo.id}/retry`)}>
+              다시 시도
+            </button>
+          </p>
+        )}
+        {error && <p className="dashboard__error">{error}</p>}
+      </div>
     </section>
   )
 }
