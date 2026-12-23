@@ -7,3 +7,5 @@ obj/
 *.db-shm
 *.db-wal
 .stfolder/
+# 음성 메모 녹음 원본 (공개 저장소에 올리지 않는다)
+voice-memos/

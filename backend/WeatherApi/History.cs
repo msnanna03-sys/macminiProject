@@ -14,6 +14,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<Reading> Readings => Set<Reading>();
     public DbSet<Headline> Headlines => Set<Headline>();
+    public DbSet<Post> Posts => Set<Post>();
+    public DbSet<VoiceMemo> VoiceMemos => Set<VoiceMemo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

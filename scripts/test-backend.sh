@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 found=0
-for proj in backend/*/*Tests.csproj backend/*Tests/*.csproj; do
+for proj in backend/*/*Tests.csproj; do
   [ -f "$proj" ] || continue
   found=1
   echo "==> dotnet test $proj"
