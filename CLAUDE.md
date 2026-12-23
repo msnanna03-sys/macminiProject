@@ -35,6 +35,8 @@ React(Vite) + ASP.NET Core Web API 모노레포. 블로그, 날씨, 스마트홈
 
 - 데이터 수집: WeatherApi의 `CollectorWorker`가 실내 온도를 `HISTORY_INTERVAL_MINUTES`(기본 10)마다, 환율(USD/KRW)은 `RATE_INTERVAL_HOURS`(기본 24)마다 한 번(마지막 수집 기록 기준이라 재시작해도 중복 수집하지 않음) SQLite(`backend/WeatherApi/data/history.db`, git 제외)에 저장하고 `GET /api/history?metric=&hours=`로 조회한다. `NewsCollectorWorker`는 뉴스 RSS 헤드라인을 `NEWS_INTERVAL_MINUTES`(기본 30)마다 `Headlines` 테이블에 저장하고 `GET /api/news?limit=`로 조회한다(피드는 `NEWS_FEED_URL`로 변경). `backend/Crawler`는 수집 소스(환율) 확인용 콘솔이다.
 
+- 백엔드 테스트: `scripts/test-backend.sh` (.NET 10 SDK 필요). 테스트는 `backend/WeatherApi.Tests`(xUnit)에 두고, 외부 HTTP는 가짜 핸들러로, DB는 임시 SQLite로 대체한다. 테스트가 실패하거나 하나도 없으면 스크립트가 실패한다.
+
 ## 작업 방식
 - 각 단계는 최소 1개의 의미 있는 git 커밋으로 마무리한다.
 - 새 폴더/컨벤션이 생기면 이 파일을 갱신한다.

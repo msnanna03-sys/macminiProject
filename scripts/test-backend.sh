@@ -1,17 +1,18 @@
 #!/bin/sh
-# backend 테스트 프로젝트(*Tests.csproj)를 실행한다.
-# 테스트 프로젝트가 아직 없으면 그 사실을 남기고 성공 종료한다. (테스트 추가 시 자동으로 실행됨)
+# backend 테스트 프로젝트(backend/<이름>/*Tests.csproj)를 모두 실행한다. (Harness Run 스텝 / 로컬 공용)
+# 테스트가 실패하거나, 테스트 프로젝트 또는 그 안의 테스트가 하나도 없으면 실패한다.
 set -eu
 cd "$(dirname "$0")/.."
 
 found=0
-for proj in backend/*/*Tests.csproj backend/*Tests/*.csproj; do
+for proj in backend/*/*Tests.csproj; do
   [ -f "$proj" ] || continue
   found=1
   echo "==> dotnet test $proj"
-  dotnet test "$proj" -c Release --nologo
+  dotnet test "$proj" -c Release --nologo -- RunConfiguration.TreatNoTestsAsError=true
 done
 
 if [ "$found" -eq 0 ]; then
-  echo "WARN: backend 테스트 프로젝트가 없어 테스트를 건너뜁니다."
+  echo "ERROR: backend 테스트 프로젝트(backend/*/*Tests.csproj)가 없습니다." >&2
+  exit 1
 fi

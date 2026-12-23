@@ -72,7 +72,7 @@
 ## 8단계 (상) — CI/CD (Harness) · 1.5주
 - [v] GitHub에 리포지토리 push (msnanna03-sys/macminiProject, 공개 저장소·시크릿 이력 없음 확인)
 - [v] Harness ↔ GitHub 연동 (GitHub Connector Connection Test 성공)
-- [v] backend/frontend build/test 스크립트 작성 (Run Step에서 호출) (`scripts/build-backend.sh`, `test-backend.sh`, `build-frontend.sh`. 백엔드 테스트 프로젝트는 아직 없어 건너뜀 → 추후 `*Tests.csproj` 추가 시 자동 실행)
+- [v] backend/frontend build/test 스크립트 작성 (Run Step에서 호출) (`scripts/build-backend.sh`, `test-backend.sh`, `build-frontend.sh`. 백엔드 테스트는 `backend/WeatherApi.Tests`, 테스트가 실패하거나 없으면 스크립트도 실패)
 - [ ] `docker-compose.yml`을 `.env` 기반 환경변수 구성으로 리팩터링
 - [ ] Harness 파이프라인 구성: Build → Push (Docker Hub/GHCR) → Deploy
 - [ ] 맥미니에 Harness Delegate를 Docker로 실행 (compose 서비스로 포함)
